@@ -235,19 +235,16 @@ public class ReelsBlockerService extends AccessibilityService {
 
     // ---------- Vorgeschlagene Beiträge im Feed ----------
 
-    /** Überschriften, mit denen Instagram fremde, vorgeschlagene Beiträge im Feed markiert. */
-    private static final String[] SUGGESTION_LABELS = {
-            "vorgeschlagen für dich", "vorgeschlagene beiträge", "vorgeschlagene reels",
-            "vorgeschlagene videos", "suggested for you", "suggested posts", "suggested reels",
-            "suggested videos",
-    };
-
+    /**
+     * Instagram markiert fremde Beiträge im Feed z. B. mit „Für dich vorgeschlagen“,
+     * „Vorgeschlagen für dich“, „Vorgeschlagene Reels“ oder „Suggested for you“.
+     * Daher: jeder kurze Text, der „vorgeschlagen“ bzw. „suggested“ enthält.
+     */
     private static boolean isSuggestionLabel(CharSequence cs) {
         if (cs == null) return false;
         String s = cs.toString().trim().toLowerCase(Locale.GERMAN);
-        if (s.length() > 40) return false; // nur kurze Überschriften, keine Bildunterschriften
-        for (String l : SUGGESTION_LABELS) if (s.startsWith(l)) return true;
-        return false;
+        if (s.length() > 60) return false; // keine langen Bildunterschriften
+        return s.contains("vorgeschlagen") || s.contains("suggested");
     }
 
     /**
