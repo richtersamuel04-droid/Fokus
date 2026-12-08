@@ -279,20 +279,36 @@ public class ReelsBlockerService extends AccessibilityService {
     }
 
     /** Schiebt den Feed zurück nach oben, sodass man nicht in die Vorschläge kommt. */
+    private long lastSkipForward = 0;
+
     private void blockSuggestion(AccessibilityNodeInfo label) {
         long now = SystemClock.uptimeMillis();
         if (now - lastBlock < 500) return;
         lastBlock = now;
 
-        boolean scrolled = false;
-        AccessibilityNodeInfo p = label.getParent();
-        for (int depth = 0; p != null && depth < 25 && !scrolled; depth++) {
-            if (p.isScrollable()) scrolled = p.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
-            if (!scrolled) p = p.getParent();
+        // Nächste scrollbare Liste über der Überschrift suchen (der Feed).
+        AccessibilityNodeInfo list = label.getParent();
+        for (int depth = 0; list != null && depth < 25 && !list.isScrollable(); depth++) list = list.getParent();
+
+        // Erst zurück nach oben. Klappt das nicht (Feed steht schon ganz oben),
+        // wird der Vorschlag nach unten übersprungen. Niemals „Zurück“ drücken –
+        // das würde Instagram schließen.
+        String how = "nichts (keine scrollbare Liste gefunden)";
+        if (list != null) {
+            // Wurde gerade erst nach unten übersprungen, weiter nach unten –
+            // sonst pendelt der Feed zwischen zwei Vorschlägen hin und her.
+            boolean forwardFirst = now - lastSkipForward < 3000;
+            if (!forwardFirst && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
+                how = "zurückgescrollt";
+            } else if (list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
+                how = "übersprungen";
+                lastSkipForward = now;
+            } else {
+                how = "Scrollen nicht möglich";
+            }
         }
-        if (!scrolled) performGlobalAction(GLOBAL_ACTION_BACK);
         CharSequence t = label.getText() != null ? label.getText() : label.getContentDescription();
-        Protokoll.log(this, "VORSCHLAG", "erkannt „" + t + "“ → " + (scrolled ? "zurückgescrollt" : "Zurück gedrückt"));
+        Protokoll.log(this, "VORSCHLAG", "erkannt „" + t + "“ → " + how);
 
         Prefs.incBlockCount(this);
         if (now - lastToast > 4000) {
