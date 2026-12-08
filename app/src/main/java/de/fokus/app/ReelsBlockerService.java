@@ -68,6 +68,13 @@ public class ReelsBlockerService extends AccessibilityService {
                     return;
                 }
             }
+            for (AccessibilityNodeInfo root : roots) {
+                AccessibilityNodeInfo label = findSuggestion(root);
+                if (label != null) {
+                    blockSuggestion(label);
+                    return;
+                }
+            }
             if (Protokoll.on(this)) {
                 String sum = "kein Reel erkannt | Fenster: " + roots.size() + " | große Ansichten: "
                         + (lastBig.length() == 0 ? "–" : lastBig.toString());
@@ -224,6 +231,79 @@ public class ReelsBlockerService extends AccessibilityService {
         }
         // Nachprüfen: Falls man noch in Reels ist, wird erneut zurückgeschickt.
         handler.postDelayed(check, 800);
+    }
+
+    // ---------- Vorgeschlagene Beiträge im Feed ----------
+
+    /** Überschriften, mit denen Instagram fremde, vorgeschlagene Beiträge im Feed markiert. */
+    private static final String[] SUGGESTION_LABELS = {
+            "vorgeschlagen für dich", "vorgeschlagene beiträge", "vorgeschlagene reels",
+            "vorgeschlagene videos", "suggested for you", "suggested posts", "suggested reels",
+            "suggested videos",
+    };
+
+    private static boolean isSuggestionLabel(CharSequence cs) {
+        if (cs == null) return false;
+        String s = cs.toString().trim().toLowerCase(Locale.GERMAN);
+        if (s.length() > 40) return false; // nur kurze Überschriften, keine Bildunterschriften
+        for (String l : SUGGESTION_LABELS) if (s.startsWith(l)) return true;
+        return false;
+    }
+
+    /**
+     * Sucht eine sichtbare Vorschlags-Überschrift, die schon in der oberen Bildschirmhälfte
+     * angekommen ist – also wenn man wirklich in die Vorschläge hineinscrollt.
+     */
+    private AccessibilityNodeInfo findSuggestion(AccessibilityNodeInfo root) {
+        int screenH = getResources().getDisplayMetrics().heightPixels;
+        Rect r = new Rect();
+        ArrayDeque<AccessibilityNodeInfo> stack = new ArrayDeque<>();
+        stack.push(root);
+        int visited = 0;
+        while (!stack.isEmpty() && visited < 4000) {
+            AccessibilityNodeInfo n = stack.pop();
+            visited++;
+            if (n == null) continue;
+            if (n.isVisibleToUser() && (isSuggestionLabel(n.getText()) || isSuggestionLabel(n.getContentDescription()))) {
+                n.getBoundsInScreen(r);
+                if (r.top < screenH * 0.55) return n;
+            }
+            for (int i = n.getChildCount() - 1; i >= 0; i--) {
+                AccessibilityNodeInfo child;
+                try {
+                    child = n.getChild(i);
+                } catch (Exception e) {
+                    child = null;
+                }
+                if (child != null) stack.push(child);
+            }
+        }
+        return null;
+    }
+
+    /** Schiebt den Feed zurück nach oben, sodass man nicht in die Vorschläge kommt. */
+    private void blockSuggestion(AccessibilityNodeInfo label) {
+        long now = SystemClock.uptimeMillis();
+        if (now - lastBlock < 500) return;
+        lastBlock = now;
+
+        boolean scrolled = false;
+        AccessibilityNodeInfo p = label.getParent();
+        for (int depth = 0; p != null && depth < 25 && !scrolled; depth++) {
+            if (p.isScrollable()) scrolled = p.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+            if (!scrolled) p = p.getParent();
+        }
+        if (!scrolled) performGlobalAction(GLOBAL_ACTION_BACK);
+        CharSequence t = label.getText() != null ? label.getText() : label.getContentDescription();
+        Protokoll.log(this, "VORSCHLAG", "erkannt „" + t + "“ → " + (scrolled ? "zurückgescrollt" : "Zurück gedrückt"));
+
+        Prefs.incBlockCount(this);
+        if (now - lastToast > 4000) {
+            lastToast = now;
+            Toast.makeText(this, "Vorschläge sind blockiert – Tipp: Instagram-Logo → „Folge ich“",
+                    Toast.LENGTH_LONG).show();
+        }
+        handler.postDelayed(check, 600);
     }
 
     /** Während eines Fokusblocks ist Instagram komplett gesperrt. */
