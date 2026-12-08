@@ -2,6 +2,7 @@ package de.fokus.app;
 
 import android.accessibilityservice.AccessibilityService;
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -116,6 +117,7 @@ public class ReelsBlockerService extends AccessibilityService {
             lastEventLog = t;
             Protokoll.log(this, "DIENST", "Instagram-Ereignis empfangen (Typ " + event.getEventType() + ")");
         }
+        if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) noteScroll(event);
         if (!checkPending) {
             checkPending = true;
             handler.postDelayed(check, 100);
@@ -247,10 +249,20 @@ public class ReelsBlockerService extends AccessibilityService {
         return s.contains("vorgeschlagen") || s.contains("suggested");
     }
 
-    /**
-     * Sucht eine sichtbare Vorschlags-Überschrift, die schon in der oberen Bildschirmhälfte
-     * angekommen ist – also wenn man wirklich in die Vorschläge hineinscrollt.
-     */
+    /** Letzte Scrollrichtung im Feed: true = nach unten (weiter), false = nach oben. */
+    private boolean scrollingDown = true;
+    private int lastFromIndex = -1;
+
+    private void noteScroll(AccessibilityEvent e) {
+        if (Build.VERSION.SDK_INT >= 28 && e.getScrollDeltaY() != 0) {
+            scrollingDown = e.getScrollDeltaY() > 0;
+        } else if (e.getFromIndex() >= 0 && lastFromIndex >= 0 && e.getFromIndex() != lastFromIndex) {
+            scrollingDown = e.getFromIndex() > lastFromIndex;
+        }
+        if (e.getFromIndex() >= 0) lastFromIndex = e.getFromIndex();
+    }
+
+    /** Sucht eine sichtbare Vorschlags-Überschrift im Feed. */
     private AccessibilityNodeInfo findSuggestion(AccessibilityNodeInfo root) {
         int screenH = getResources().getDisplayMetrics().heightPixels;
         Rect r = new Rect();
@@ -263,7 +275,7 @@ public class ReelsBlockerService extends AccessibilityService {
             if (n == null) continue;
             if (n.isVisibleToUser() && (isSuggestionLabel(n.getText()) || isSuggestionLabel(n.getContentDescription()))) {
                 n.getBoundsInScreen(r);
-                if (r.top < screenH * 0.55) return n;
+                if (r.top < screenH * 0.85) return n;
             }
             for (int i = n.getChildCount() - 1; i >= 0; i--) {
                 AccessibilityNodeInfo child;
@@ -278,45 +290,99 @@ public class ReelsBlockerService extends AccessibilityService {
         return null;
     }
 
-    /** Schiebt den Feed zurück nach oben, sodass man nicht in die Vorschläge kommt. */
-    private long lastSkipForward = 0;
+    // Überspringen läuft in mehreren Schritten, bis der vorgeschlagene Beitrag weg ist.
+    private AccessibilityNodeInfo skipList, skipPost;
+    private boolean skipDown;
+    private int skipSteps;
+    private long skipStreakStart = 0, lastSkipEnd = 0;
+    private int skipStreak = 0;
 
+    /**
+     * Springt in Scrollrichtung über den vorgeschlagenen Beitrag hinweg. So bleiben die
+     * Beiträge von Leuten, denen man folgt, darüber und darunter erreichbar.
+     * Kommen ganz viele Vorschläge hintereinander (Ende des Feeds), ist dort Schluss.
+     */
     private void blockSuggestion(AccessibilityNodeInfo label) {
         long now = SystemClock.uptimeMillis();
-        if (now - lastBlock < 500) return;
+        if (skipList != null || now - lastBlock < 400) return;
         lastBlock = now;
 
-        // Nächste scrollbare Liste über der Überschrift suchen (der Feed).
-        AccessibilityNodeInfo list = label.getParent();
-        for (int depth = 0; list != null && depth < 25 && !list.isScrollable(); depth++) list = list.getParent();
-
-        // Erst zurück nach oben. Klappt das nicht (Feed steht schon ganz oben),
-        // wird der Vorschlag nach unten übersprungen. Niemals „Zurück“ drücken –
-        // das würde Instagram schließen.
-        String how = "nichts (keine scrollbare Liste gefunden)";
-        if (list != null) {
-            // Wurde gerade erst nach unten übersprungen, weiter nach unten –
-            // sonst pendelt der Feed zwischen zwei Vorschlägen hin und her.
-            boolean forwardFirst = now - lastSkipForward < 3000;
-            if (!forwardFirst && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
-                how = "zurückgescrollt";
-            } else if (list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
-                how = "übersprungen";
-                lastSkipForward = now;
-            } else {
-                how = "Scrollen nicht möglich";
-            }
+        // Feed-Liste und der Beitrag (direktes Kind der Liste), zu dem die Überschrift gehört.
+        AccessibilityNodeInfo post = label, list = label.getParent();
+        for (int depth = 0; list != null && depth < 25 && !list.isScrollable(); depth++) {
+            post = list;
+            list = list.getParent();
         }
         CharSequence t = label.getText() != null ? label.getText() : label.getContentDescription();
-        Protokoll.log(this, "VORSCHLAG", "erkannt „" + t + "“ → " + how);
+        if (list == null) {
+            Protokoll.log(this, "VORSCHLAG", "erkannt „" + t + "“ → keine scrollbare Liste");
+            return;
+        }
 
+        if (now - lastSkipEnd > 6000) {
+            skipStreak = 0;
+            skipStreakStart = now;
+        }
+        skipStreak++;
+        boolean down = scrollingDown;
+        boolean endOfFeed = down && skipStreak > 4 && now - skipStreakStart < 20_000;
+        if (endOfFeed) {
+            // Ab hier nur noch Vorschläge: zurückschieben statt endlos weiterspringen.
+            list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+            lastSkipEnd = now;
+            Protokoll.log(this, "VORSCHLAG", "Ende des Feeds – nur noch Vorschläge → zurück");
+            toast(now, "Ab hier kommen nur noch Vorschläge");
+            return;
+        }
+
+        skipList = list;
+        skipPost = post;
+        skipDown = down;
+        skipSteps = 0;
+        Protokoll.log(this, "VORSCHLAG", "erkannt „" + t + "“ → überspringen nach " + (down ? "unten" : "oben"));
         Prefs.incBlockCount(this);
+        toast(now, "Vorschlag übersprungen");
+        skipStep.run();
+    }
+
+    private final Runnable skipStep = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                if (skipList == null) return;
+                int screenH = getResources().getDisplayMetrics().heightPixels;
+                boolean stillThere = false;
+                if (skipSteps > 0 && skipPost != null && skipPost.refresh() && skipPost.isVisibleToUser()) {
+                    Rect r = new Rect();
+                    skipPost.getBoundsInScreen(r);
+                    stillThere = r.height() > screenH * 0.12;
+                }
+                if (skipSteps == 0 || (stillThere && skipSteps < 4)) {
+                    skipList.refresh();
+                    boolean ok = skipList.performAction(skipDown
+                            ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                            : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+                    skipSteps++;
+                    if (ok) {
+                        handler.postDelayed(this, 350);
+                        return;
+                    }
+                }
+            } catch (Exception e) {
+                Protokoll.fehler(ReelsBlockerService.this, "Vorschlag überspringen", e);
+            }
+            skipList = null;
+            skipPost = null;
+            lastSkipEnd = SystemClock.uptimeMillis();
+            handler.postDelayed(check, 300);
+        }
+    };
+
+    private void toast(long now, String text) {
         if (now - lastToast > 4000) {
             lastToast = now;
-            Toast.makeText(this, "Vorschläge sind blockiert – Tipp: Instagram-Logo → „Folge ich“",
-                    Toast.LENGTH_LONG).show();
+            Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
         }
-        handler.postDelayed(check, 600);
     }
 
     /** Während eines Fokusblocks ist Instagram komplett gesperrt. */
