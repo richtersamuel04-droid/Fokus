@@ -78,7 +78,7 @@ public class LauncherActivity extends Activity {
     private TextView blockWarn;
     private String lastDienst = "";
     private TextView focusPill, importantText, allApps, quietHint;
-    private LinearLayout eventBox, screenBox, appsGrid, contactsRow;
+    private LinearLayout eventBox, screenBox, appsGrid, contactsRow, plannerBox;
     private GestureDetector flingDetector;
     private ObjectAnimator barAnim;
 
@@ -212,6 +212,13 @@ public class LauncherActivity extends Activity {
         importantText.setOnClickListener(v -> editImportant());
         info.addView(importantText);
 
+        plannerBox = new LinearLayout(this);
+        plannerBox.setOrientation(LinearLayout.HORIZONTAL);
+        plannerBox.setGravity(Gravity.CENTER_VERTICAL);
+        plannerBox.setPadding(0, dp(30), 0, 0);
+        plannerBox.setOnClickListener(v -> Ui.open(this, new Intent(this, PlannerActivity.class)));
+        info.addView(plannerBox);
+
         eventBox = new LinearLayout(this);
         eventBox.setOrientation(LinearLayout.VERTICAL);
         eventBox.setPadding(0, dp(34), 0, 0);
@@ -266,6 +273,7 @@ public class LauncherActivity extends Activity {
         // Heute-Seite still vorbereiten, damit beim Wischen nichts nachlädt
         rootFrame.post(() -> {
             refreshImportant();
+            refreshPlanner();
             refreshEvents();
             refreshScreenTime();
         });
@@ -337,6 +345,49 @@ public class LauncherActivity extends Activity {
                     handler.postDelayed(tick, 1000);
                 })
                 .show();
+    }
+
+    // ================= Sechs Monate (Planer) =================
+
+    private void refreshPlanner() {
+        plannerBox.removeAllViews();
+        String[] sum = PlannerActivity.summary(this);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        TextView label = Ui.text(this, "SECHS MONATE", 11, Ui.DARK_GRAY);
+        label.setLetterSpacing(0.12f);
+        col.addView(label);
+        TextView l1 = Ui.text(this, sum == null ? "Planer öffnen" : sum[0], 17, 0xFFCCCCCC);
+        l1.setTypeface(LIGHT);
+        l1.setPadding(0, dp(4), 0, 0);
+        col.addView(l1);
+        if (sum != null && !sum[1].isEmpty()) {
+            TextView l2 = Ui.text(this, sum[1], 13, Ui.GRAY);
+            l2.setSingleLine(true);
+            l2.setEllipsize(TextUtils.TruncateAt.END);
+            l2.setPadding(0, dp(2), 0, 0);
+            col.addView(l2);
+        }
+        plannerBox.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (sum == null || !sum[0].startsWith("Woche")) return;
+
+        boolean on = "1".equals(sum[2]);
+        TextView check = Ui.text(this, on ? "\u2713" : "", 18, on ? Color.BLACK : accent);
+        check.setGravity(Gravity.CENTER);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        if (on) g.setColor(accent);
+        else g.setStroke(dp(1), withAlpha(accent, 0x88));
+        check.setBackground(g);
+        check.setContentDescription(on ? "Heute abgehakt" : "Heute abhaken");
+        check.setOnClickListener(v -> {
+            PlannerActivity.toggleToday(this);
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+            refreshPlanner();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(40));
+        lp.leftMargin = dp(16);
+        plannerBox.addView(check, lp);
     }
 
     // ================= Heute wichtig =================
