@@ -69,6 +69,12 @@ public class ReelsBlockerService extends AccessibilityService {
                     return;
                 }
             }
+            // Vorschläge gar nicht erst sehen: Startfeed → „Gefolgt“-Feed (nur Accounts, denen man folgt).
+            for (AccessibilityNodeInfo root : roots) {
+                if (handleFollowing(root)) return;
+            }
+            // Nur falls das Umschalten nicht klappt: alte Vorschlags-Sperre als Notlösung.
+            if (!followingBroken()) return;
             for (AccessibilityNodeInfo root : roots) {
                 AccessibilityNodeInfo label = findSuggestion(root);
                 if (label != null) {
@@ -235,7 +241,144 @@ public class ReelsBlockerService extends AccessibilityService {
         handler.postDelayed(check, 800);
     }
 
-    // ---------- Vorgeschlagene Beiträge im Feed ----------
+    // ---------- Automatisch in den „Gefolgt“-Feed ----------
+
+    private long menuUntil = 0, lastLogoClick = 0, lastFollowFail = 0;
+    private int followFails = 0;
+
+    private static boolean isFollowingText(CharSequence cs) {
+        if (cs == null) return false;
+        String s = cs.toString().trim().toLowerCase(Locale.GERMAN);
+        return s.equals("gefolgt") || s.equals("following") || s.equals("folge ich");
+    }
+
+    private static boolean isFavoritesText(CharSequence cs) {
+        if (cs == null) return false;
+        String s = cs.toString().trim().toLowerCase(Locale.GERMAN);
+        return s.equals("favoriten") || s.equals("favorites");
+    }
+
+    /** Ergebnis eines Durchlaufs durch das Instagram-Fenster. */
+    private static class FeedScan {
+        AccessibilityNodeInfo logo, menuFollowing;
+        boolean menuFavorites, followingTitle, feedTabSelected, feedTabSeen;
+    }
+
+    private FeedScan scanFeed(AccessibilityNodeInfo root) {
+        FeedScan f = new FeedScan();
+        int screenH = getResources().getDisplayMetrics().heightPixels;
+        Rect r = new Rect();
+        ArrayDeque<AccessibilityNodeInfo> stack = new ArrayDeque<>();
+        stack.push(root);
+        int visited = 0;
+        while (!stack.isEmpty() && visited < 4000) {
+            AccessibilityNodeInfo n = stack.pop();
+            visited++;
+            if (n == null) continue;
+            if (n.isVisibleToUser()) {
+                n.getBoundsInScreen(r);
+                String id = n.getViewIdResourceName();
+                String low = id == null ? "" : id.toLowerCase(Locale.ROOT);
+                CharSequence tx = n.getText(), cd = n.getContentDescription();
+                if (low.endsWith(":id/feed_tab")) {
+                    f.feedTabSeen = true;
+                    if (n.isSelected()) f.feedTabSelected = true;
+                }
+                boolean inTopBar = r.top < screenH * 0.15 && r.bottom < screenH * 0.2;
+                if (f.logo == null && inTopBar) {
+                    String desc = cd == null ? "" : cd.toString().trim().toLowerCase(Locale.ROOT);
+                    if (low.contains("title_logo") || low.contains("action_bar_logo")
+                            || desc.equals("instagram") || desc.startsWith("instagram ")
+                            || desc.startsWith("instagram,")) {
+                        f.logo = n;
+                    }
+                }
+                if (isFollowingText(tx) || isFollowingText(cd)) {
+                    if (r.top < screenH * 0.12) f.followingTitle = true;
+                    if (f.menuFollowing == null) f.menuFollowing = n;
+                }
+                if (isFavoritesText(tx) || isFavoritesText(cd)) f.menuFavorites = true;
+            }
+            for (int i = n.getChildCount() - 1; i >= 0; i--) {
+                AccessibilityNodeInfo child;
+                try {
+                    child = n.getChild(i);
+                } catch (Exception e) {
+                    child = null;
+                }
+                if (child != null) stack.push(child);
+            }
+        }
+        return f;
+    }
+
+    /** Klickt die Ansicht selbst oder den nächsten anklickbaren Elternteil. */
+    private static boolean clickUp(AccessibilityNodeInfo n) {
+        for (int i = 0; n != null && i < 5; i++) {
+            if (n.isClickable() && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
+            n = n.getParent();
+        }
+        return false;
+    }
+
+    /** Hat das Umschalten mehrmals nicht geklappt? Dann 10 Minuten lang die alte Sperre nutzen. */
+    private boolean followingBroken() {
+        if (followFails >= 3 && SystemClock.uptimeMillis() - lastFollowFail > 10 * 60_000) followFails = 0;
+        return followFails >= 3;
+    }
+
+    /**
+     * Ist der normale Startfeed offen, tippt der Dienst oben auf das Instagram-Logo und
+     * wählt im Menü „Gefolgt“. Dort gibt es keine Vorschläge, also muss nichts
+     * übersprungen werden und nichts scrollt von allein.
+     * @return true, wenn gerade umgeschaltet wird (dann keine weitere Prüfung).
+     */
+    private boolean handleFollowing(AccessibilityNodeInfo root) {
+        long now = SystemClock.uptimeMillis();
+        FeedScan f = scanFeed(root);
+
+        if (menuUntil != 0) {
+            // „Favoriten“ muss mit im Menü stehen – so wird nie ein „Gefolgt“-Knopf auf einem Profil (= Entfolgen) erwischt.
+            if (f.menuFollowing != null && f.menuFavorites && clickUp(f.menuFollowing)) {
+                menuUntil = 0;
+                followFails = 0;
+                Protokoll.log(this, "GEFOLGT", "→ „Gefolgt“-Feed geöffnet");
+                handler.postDelayed(check, 900);
+                return true;
+            }
+            if (now < menuUntil) return true; // Menü geht noch auf
+            menuUntil = 0;
+            followFails++;
+            lastFollowFail = now;
+            Protokoll.log(this, "GEFOLGT", "Menü mit „Gefolgt“ nicht gefunden (Fehlversuch " + followFails + ")");
+            if (followFails == 3) {
+                Protokoll.log(this, "GEFOLGT", "3 Fehlversuche → 10 Min. alte Vorschlags-Sperre");
+            }
+            return false;
+        }
+
+        if (followingBroken()) return false;
+        if (f.followingTitle) return false;                    // schon im „Gefolgt“-Feed
+        if (f.feedTabSeen && !f.feedTabSelected) return false; // anderer Tab (Profil, Suche …)
+        if (f.logo == null) return false;                      // kein Startfeed
+        if (now - lastLogoClick < 2500) return true;
+
+        if (clickUp(f.logo)) {
+            lastLogoClick = now;
+            menuUntil = now + 2000;
+            Protokoll.log(this, "GEFOLGT", "Startfeed erkannt → Logo angetippt");
+            handler.postDelayed(check, 450);
+            handler.postDelayed(check, 1100);
+            handler.postDelayed(check, 2100);
+            return true;
+        }
+        Protokoll.log(this, "GEFOLGT", "Logo gefunden, aber nicht antippbar");
+        followFails++;
+        lastFollowFail = now;
+        return false;
+    }
+
+    // ---------- Vorgeschlagene Beiträge im Feed (Notlösung) ----------
 
     /**
      * Instagram markiert fremde Beiträge im Feed z. B. mit „Für dich vorgeschlagen“,
