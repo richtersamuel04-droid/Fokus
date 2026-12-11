@@ -87,6 +87,52 @@ button:focus-visible,input:focus-visible{outline:2.5px solid var(--sun);outline-
 .tempty{color:var(--mute);margin:14px 0 0}
 @media(max-width:600px){.tadd{grid-template-columns:minmax(0,1fr) auto}.tadd input[type=text]{grid-column:1/-1}}
 @media(prefers-reduced-motion:no-preference){.dy,.hc{transition:background .15s,border-color .15s}}
+/* Einrichtungs-Assistent: Ziele → Meilensteine → Wochen */
+.setup{margin-top:16px;min-height:48px;border-radius:24px;border:0;background:var(--acc);color:var(--acc-ink);font:inherit;font-weight:800;padding:0 22px;cursor:pointer}
+.wz{position:fixed;inset:0;z-index:10;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.wz[hidden]{display:none}
+.wzi{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;gap:18px;padding:20px max(18px,env(safe-area-inset-left,0px)) 24px}
+.wztop{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wzb{display:flex;align-items:center;min-height:44px;border:0;background:transparent;color:var(--mute);font:inherit;font-size:15px;cursor:pointer;padding:0 4px}
+.wzx{width:44px;font-size:24px}
+.wzprog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.wzprog div{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--mute)}
+.wzprog i{display:block;height:4px;border-radius:2px;background:var(--line)}
+.wzprog .on i{background:var(--acc)}.wzprog .cur{color:var(--ink);font-weight:700}
+.wzh{font-size:24px;line-height:1.2;margin:0;font-weight:800;letter-spacing:-.01em}
+.wzp{margin:-8px 0 0;color:var(--mute);font-size:15px}
+.wzf{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:end;gap:8px}
+.wzf span{font-weight:800;color:var(--acc);padding-bottom:9px}
+.wzlink{align-self:flex-start;min-height:44px;border:0;background:transparent;color:var(--acc);font:inherit;font-weight:700;cursor:pointer;padding:0}
+.wzstart{display:flex;gap:10px;align-items:center;color:var(--mute);font-size:14px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chip{flex-shrink:0;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:700}
+.wzcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.wzline{position:relative;height:24px}
+.wzline::before{content:"";position:absolute;left:0;right:0;top:11px;height:2px;background:var(--line)}
+.wzline .now{position:absolute;top:7px;width:10px;height:10px;border-radius:50%;background:var(--ink);margin-left:-5px}
+.wzline .dia{position:absolute;top:7px;width:10px;height:10px;transform:rotate(45deg);background:var(--sun);margin-left:-5px}
+.wzmon{display:grid;gap:4px}
+.wzmon button{height:44px;border-radius:10px;border:0;background:transparent;color:var(--mute);font:inherit;font-size:13px;cursor:pointer;padding:0}
+.wzmon button[aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:800}
+.wzlist{list-style:none;margin:0;padding:0;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.wzlist li{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 6px 0 16px;border-bottom:1px solid var(--line)}
+.wzlist li:last-child{border-bottom:0}
+.wzlist .dm{width:9px;height:9px;transform:rotate(45deg);background:var(--sun);flex-shrink:0}
+.wzlist .tt{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wzlist small{color:var(--mute);font-size:13px;white-space:nowrap}
+.wzadd{display:flex;align-items:center;gap:10px}
+.wzadd input{flex:1;border:0;background:transparent;min-height:48px;outline:none}
+.wzadd button{min-height:40px;border-radius:20px;border:0;background:var(--soft);color:var(--ink);font:inherit;font-weight:700;padding:0 14px;cursor:pointer}
+.wzweek{display:flex;flex-direction:column;gap:2px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.wzweek:last-child{border-bottom:0}
+.wzweek.now{background:var(--soft)}
+.wzweek b{font-size:13px;color:var(--mute);font-weight:700}
+.wzweek .ln{min-height:40px;padding:6px 2px}
+.wzweek em{font-style:normal;font-size:12px;color:var(--sun)}
+.wzgo{margin-top:auto;min-height:52px;border-radius:14px;border:0;background:var(--acc);color:var(--acc-ink);font:inherit;font-size:16px;font-weight:800;cursor:pointer;position:sticky;bottom:12px}
+.wzempty{color:var(--mute);margin:0}
 </style>
 </head>
 <body>
@@ -94,6 +140,7 @@ button:focus-visible,input:focus-visible{outline:2.5px solid var(--sun);outline-
   <h1>Sechs Monate Fokus</h1>
   <div class="sub"><span id="range">7. Dez. 2026 – 6. Juni 2027</span>
     <label for="start">Start (Montag) <input type="date" id="start" value="2026-12-07"></label></div>
+  <button class="setup" id="setup" type="button">Plan einrichten</button>
 
   <div class="top">
     <section class="card" aria-labelledby="gh">
@@ -128,6 +175,15 @@ button:focus-visible,input:focus-visible{outline:2.5px solid var(--sun);outline-
 
   <div id="weeks"></div>
   <p class="foot" id="status">Lädt …</p>
+</div>
+
+<div class="wz" id="wz" hidden role="dialog" aria-modal="true" aria-labelledby="wzTitle">
+  <div class="wzi">
+    <div class="wztop"><button class="wzb" id="wzBack" type="button">‹ Zurück</button><span class="wzb" id="wzStep" style="cursor:default">Schritt 1 von 3</span><button class="wzb wzx" id="wzClose" type="button" aria-label="Schließen">×</button></div>
+    <div class="wzprog" id="wzProg"></div>
+    <div id="wzBody" style="display:flex;flex-direction:column;gap:18px"></div>
+    <button class="wzgo" id="wzGo" type="button">Weiter</button>
+  </div>
 </div>
 
 <script>
@@ -244,9 +300,110 @@ $('tlist').addEventListener('click',e=>{
   if(b.dataset.tc!==undefined){const t=S.tasks.find(x=>x.id===b.dataset.tc);if(t){t.done=t.done?0:1;tasks();saveTasks()}}
   else if(b.dataset.td!==undefined){S.tasks=S.tasks.filter(x=>x.id!==b.dataset.td);tasks();saveTasks()}
 });
+/* ---------- Einrichtungs-Assistent ---------- */
+const WZ={step:1,goal:0,month:0,shown:3};
+const STEPS=['Ziele','Meilensteine','Wochen'];
+function planMonths(){
+  const st=pd(S.start),out=[];
+  for(let i=0;i<N;i++){const t=add(st,i*7+3),k=t.getFullYear()*12+t.getMonth();
+    if(!out.length||out[out.length-1].k!==k)out.push({k,y:t.getFullYear(),m:t.getMonth()})}
+  return out;
+}
+/* Ein Meilenstein im Monat X gilt bis zum Monatsende (innerhalb des Plans). */
+function msDate(mo){const st=pd(S.start),end=add(st,N*7-1);let d=new Date(mo.y,mo.m+1,0);if(d>end)d=end;if(d<st)d=st;return iso(d)}
+const filled=()=>S.goals.map((g,i)=>({t:(g||'').trim(),i})).filter(x=>x.t);
+const isEmpty=()=>!filled().length&&!S.tasks.length&&!S.weeks.some(w=>(w.goal||'').trim());
+function openWz(step){
+  let last=-1;S.goals.forEach((g,i)=>{if((g||'').trim())last=i});
+  WZ.shown=Math.min(6,Math.max(3,last+2));
+  const ms=planMonths(),tk=pd(today).getFullYear()*12+pd(today).getMonth();
+  WZ.month=Math.max(0,ms.findIndex(m=>m.k===tk));
+  WZ.step=step||1;$('wz').hidden=false;document.body.style.overflow='hidden';renderWz();
+}
+function closeWz(){$('wz').hidden=true;document.body.style.overflow='';build();tasks()}
+function go(step){WZ.step=step;renderWz();$('wz').scrollTop=0}
+
+function renderWz(){
+  const s=WZ.step;
+  $('wzStep').textContent='Schritt '+s+' von 3';
+  $('wzProg').innerHTML=STEPS.map((n,i)=>`<div class="${i<s?'on':''} ${i===s-1?'cur':''}"><i></i>${n}</div>`).join('');
+  $('wzGo').textContent=s===1?'Weiter zu den Meilensteinen':s===2?'Weiter zu den Wochen':'Fertig';
+  let h='';
+  if(s===1){
+    h=`<h2 class="wzh" id="wzTitle">Was willst du in sechs Monaten geschafft haben?</h2>
+<p class="wzp">Ein bis drei Ziele reichen. Mehr geht später immer noch.</p><div style="display:grid;gap:4px">`;
+    for(let i=0;i<WZ.shown;i++)h+=`<label class="wzf"><span>${i+1}</span><input class="ln" data-wz="${i}" value="${esc(S.goals[i]||'')}" placeholder="${i===0?'z. B. Gesellenprüfung bestehen':'Ziel '+(i+1)}" aria-label="Ziel ${i+1}" enterkeyhint="next"></label>`;
+    h+='</div>';
+    if(WZ.shown<6)h+='<button class="wzlink" type="button" data-wzmore>+ weiteres Ziel</button>';
+    h+=`<label class="wzstart">Start (Montag) <input type="date" id="wzStart" value="${S.start}"></label>`;
+  }else if(s===2){
+    const G=filled();
+    h=`<h2 class="wzh" id="wzTitle">Woran merkst du Fortschritt?</h2>`;
+    if(!G.length){
+      h+=`<p class="wzempty">Trag zuerst mindestens ein Ziel ein.</p><button class="wzlink" type="button" data-wzto="1">‹ Zu den Zielen</button>`;
+    }else{
+      if(!G.some(x=>x.i===WZ.goal))WZ.goal=G[0].i;
+      const ms=planMonths(),st=pd(S.start),span=N*7;
+      const mine=S.tasks.filter(t=>t.ms&&t.g===WZ.goal).sort((a,b)=>a.date<b.date?-1:1);
+      const pos=d=>Math.min(100,Math.max(0,(pd(d)-st)/864e5/span*100)).toFixed(1)+'%';
+      h+=`<p class="wzp">Ein bis drei Meilensteine pro Ziel. Ziel wählen, Monat antippen, eintragen.</p>
+<div class="chips" role="group" aria-label="Ziel">${G.map(x=>`<button class="chip" type="button" data-wzg="${x.i}" aria-pressed="${x.i===WZ.goal}">${esc(x.t)}</button>`).join('')}</div>
+<div class="wzcard"><div class="wzline" aria-hidden="true"><span class="now" style="left:${pos(today)}"></span>${mine.map(t=>`<span class="dia" style="left:${pos(t.date)}"></span>`).join('')}</div>
+<div class="wzmon" role="group" aria-label="Monat" style="grid-template-columns:repeat(${ms.length},minmax(0,1fr))">${ms.map((m,i)=>`<button type="button" data-wzm="${i}" aria-pressed="${i===WZ.month}">${MS[m.m].replace('.','')}</button>`).join('')}</div></div>
+<ul class="wzlist">${mine.map(t=>{const d=pd(t.date);return `<li><span class="dm"></span><span class="tt">${esc(t.t)}</span><small>${MS[d.getMonth()]}</small><button class="tdel" type="button" data-wzdel="${esc(t.id)}" aria-label="Löschen: ${esc(t.t)}">×</button></li>`}).join('')}
+<li><form class="wzadd" id="wzAdd" style="flex:1"><span style="color:var(--sun);font-size:20px">+</span><input id="wzMs" placeholder="Meilenstein im ${MN[ms[WZ.month].m]}" aria-label="Neuer Meilenstein" autocomplete="off" enterkeyhint="done"><button type="submit">Hinzufügen</button></form></li></ul>`;
+    }
+  }else{
+    const st=pd(S.start);
+    h=`<h2 class="wzh" id="wzTitle">Was ist diese Woche dran?</h2>
+<p class="wzp">Ein Satz pro Woche. Leer lassen ist okay, du kannst jede Woche nachtragen.</p><div class="wzlist" style="display:block">`;
+    for(let i=0;i<N;i++){
+      const m=add(st,i*7),e=add(m,6),a=iso(m),b=iso(e),cur=a<=today&&today<=b;
+      const due=S.tasks.filter(t=>t.ms&&t.date>=a&&t.date<=b).map(t=>'◇ '+esc(t.t)).join(' · ');
+      h+=`<div class="wzweek${cur?' now':''}" id="wzw${i}"><b>${cur?'Diese Woche · ':''}KW ${kw(m)} · ${m.getDate()}.${m.getMonth()+1}. – ${e.getDate()}.${e.getMonth()+1}.</b>
+<input class="ln" data-wzw="${i}" value="${esc(S.weeks[i].goal||'')}" placeholder="Wochenziel …" aria-label="Wochenziel Woche ${i+1}">${due?`<em>${due}</em>`:''}</div>`;
+    }
+    h+='</div>';
+  }
+  $('wzBody').innerHTML=h;
+  if(s===3){const c=document.querySelector('.wzweek.now');if(c)setTimeout(()=>c.scrollIntoView({block:'center'}),30)}
+}
+
+function addMs(){
+  const inp=$('wzMs');if(!inp)return;const t=inp.value.trim();if(!t){inp.focus();return}
+  S.tasks.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t,date:msDate(planMonths()[WZ.month]),ms:1,done:0,g:WZ.goal});
+  saveTasks();renderWz();const n=$('wzMs');if(n)n.focus();
+}
+window.fokusBack=()=>{if($('wz').hidden)return false;if(WZ.step>1)go(WZ.step-1);else closeWz();return true};
+$('setup').addEventListener('click',()=>openWz(1));
+$('wzClose').addEventListener('click',closeWz);
+$('wzBack').addEventListener('click',()=>{if(WZ.step>1)go(WZ.step-1);else closeWz()});
+$('wzGo').addEventListener('click',()=>{if(WZ.step<3)go(WZ.step+1);else closeWz()});
+$('wz').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.wzmore!==undefined){WZ.shown=Math.min(6,WZ.shown+1);renderWz();const n=document.querySelector(`[data-wz="${WZ.shown-1}"]`);if(n)n.focus()}
+  else if(b.dataset.wzto!==undefined)go(+b.dataset.wzto);
+  else if(b.dataset.wzg!==undefined){WZ.goal=+b.dataset.wzg;renderWz()}
+  else if(b.dataset.wzm!==undefined){WZ.month=+b.dataset.wzm;renderWz();const n=$('wzMs');if(n)n.focus()}
+  else if(b.dataset.wzdel!==undefined){S.tasks=S.tasks.filter(x=>x.id!==b.dataset.wzdel);saveTasks();renderWz()}
+});
+$('wz').addEventListener('submit',e=>{if(e.target.id==='wzAdd'){e.preventDefault();addMs()}});
+$('wz').addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.wz!==undefined){S.goals[+t.dataset.wz]=t.value;savePlan(700)}
+  else if(t.dataset.wzw!==undefined){const i=+t.dataset.wzw;S.weeks[i].goal=t.value;saveWeek(i,700)}
+});
+$('wz').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.dataset.wz!==undefined){e.preventDefault();const n=document.querySelector(`[data-wz="${+e.target.dataset.wz+1}"]`);if(n)n.focus();else e.target.blur()}
+});
+$('wz').addEventListener('change',e=>{
+  if(e.target.id==='wzStart'&&e.target.value){S.start=iso(monday(pd(e.target.value)));e.target.value=S.start;savePlan(200)}
+});
+
 build();
 tasks();
 status('Auf dem Handy gespeichert.');
+if(isEmpty())openWz(1);
 }
 </script>
 </body>

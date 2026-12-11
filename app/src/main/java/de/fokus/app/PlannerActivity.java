@@ -49,6 +49,18 @@ public class PlannerActivity extends Activity {
         Ui.close(this);
     }
 
+    /** „Zurück“ geht im Einrichtungs-Assistenten erst einen Schritt zurück, dann raus. */
+    @Override
+    public void onBackPressed() {
+        if (web == null) {
+            super.onBackPressed();
+            return;
+        }
+        web.evaluateJavascript("(window.fokusBack&&fokusBack())?'1':'0'", v -> {
+            if (!"\"1\"".equals(v)) finish();
+        });
+    }
+
     @Override
     protected void onDestroy() {
         if (web != null) web.destroy();
