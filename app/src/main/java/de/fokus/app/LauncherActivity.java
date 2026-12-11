@@ -14,7 +14,10 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.database.Cursor;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
@@ -52,6 +55,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -351,6 +355,15 @@ public class LauncherActivity extends Activity {
 
     private void refreshPlanner() {
         plannerBox.removeAllViews();
+        int st = PlannerActivity.style(this);
+        if (st == 1) plannerTimeline();
+        else if (st == 2) plannerRing();
+        else plannerCompact();
+    }
+
+    private void plannerCompact() {
+        plannerBox.setOrientation(LinearLayout.HORIZONTAL);
+        plannerBox.setGravity(Gravity.CENTER_VERTICAL);
         String[] sum = PlannerActivity.summary(this);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -388,6 +401,241 @@ public class LauncherActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(40));
         lp.leftMargin = dp(16);
         plannerBox.addView(check, lp);
+    }
+
+    private static final DateTimeFormatter DM = DateTimeFormatter.ofPattern("d.M.");
+
+    private TextView plannerLabel(String s) {
+        TextView label = Ui.text(this, s, 11, Ui.DARK_GRAY);
+        label.setLetterSpacing(0.12f);
+        return label;
+    }
+
+    /** Eine Aufgabe mit Abhak-Kreis. Antippen hakt ab, ohne den Planer zu öffnen. */
+    private View taskRow(PlannerActivity.Task t, boolean showDate) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(6), 0, dp(6));
+
+        TextView check = Ui.text(this, t.done ? "\u2713" : "", 11, Color.BLACK);
+        check.setGravity(Gravity.CENTER);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        if (t.done) g.setColor(accent);
+        else g.setStroke(dp(1), withAlpha(accent, 0x99));
+        check.setBackground(g);
+        row.addView(check, new LinearLayout.LayoutParams(dp(20), dp(20)));
+
+        boolean late = !t.done && t.date.isBefore(LocalDate.now());
+        TextView tx = Ui.text(this, (t.milestone ? "\u25C7 " : "") + t.text, 15,
+                t.done ? 0xFF555555 : 0xFFDDDDDD);
+        tx.setTypeface(LIGHT);
+        tx.setSingleLine(true);
+        tx.setEllipsize(TextUtils.TruncateAt.END);
+        if (t.done) tx.setPaintFlags(tx.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tlp.leftMargin = dp(12);
+        row.addView(tx, tlp);
+
+        if (showDate || late) {
+            TextView d = Ui.text(this, late ? "überfällig" : t.date.format(DM), 12,
+                    late ? 0xFFE57373 : Ui.DARK_GRAY);
+            d.setPadding(dp(8), 0, 0, 0);
+            row.addView(d);
+        }
+        row.setContentDescription((t.done ? "Erledigt: " : "Offen: ") + t.text);
+        row.setOnClickListener(v -> {
+            PlannerActivity.toggleTask(this, t.id);
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+            refreshPlanner();
+        });
+        return row;
+    }
+
+    private void plannerEmpty() {
+        TextView e = Ui.text(this, "Aufgaben und Meilensteine im Planer anlegen", 14, Ui.GRAY);
+        e.setTypeface(LIGHT);
+        e.setPadding(0, dp(8), 0, 0);
+        plannerBox.addView(e);
+    }
+
+    /** Variante 3: Zeitstrahl über das Halbjahr mit Heute-Punkt und Meilensteinen. */
+    private void plannerTimeline() {
+        plannerBox.setOrientation(LinearLayout.VERTICAL);
+        plannerBox.setGravity(Gravity.NO_GRAVITY);
+        org.json.JSONObject o = PlannerActivity.loadObj(this);
+        LocalDate start = o == null ? LocalDate.now() : PlannerActivity.start(o);
+        LocalDate end = start.plusDays(26 * 7 - 1);
+        List<PlannerActivity.Task> all = PlannerActivity.tasks(this);
+        plannerBox.addView(plannerLabel("SECHS MONATE  ·  BIS " + end.format(DM)));
+
+        List<PlannerActivity.Task> ms = new ArrayList<>();
+        for (PlannerActivity.Task t : all) if (t.milestone && !t.date.isBefore(start) && !t.date.isAfter(end)) ms.add(t);
+        final float total = 26 * 7 - 1;
+        final float todayF = Math.max(0, Math.min(1, ChronoUnit.DAYS.between(start, LocalDate.now()) / total));
+        final int acc = accent;
+        final float d = dpf();
+
+        View line = new View(this) {
+            final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            final android.graphics.Path diamond = new android.graphics.Path();
+
+            @Override
+            protected void onDraw(Canvas c) {
+                float w = getWidth(), pad = 8 * d, y = getHeight() / 2f, len = w - 2 * pad;
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(2 * d);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                p.setColor(0xFF2A2A2A);
+                c.drawLine(pad, y, w - pad, y, p);
+                p.setColor(acc);
+                c.drawLine(pad, y, pad + len * todayF, y, p);
+
+                p.setTextSize(11 * d);
+                p.setTypeface(REGULAR);
+                p.setTextAlign(Paint.Align.CENTER);
+                float lastRight = -1e9f;
+                boolean up = true;
+                for (PlannerActivity.Task t : ms) {
+                    float f = ChronoUnit.DAYS.between(start, t.date) / total;
+                    float x = pad + len * f, r = 5 * d;
+                    diamond.reset();
+                    diamond.moveTo(x, y - r); diamond.lineTo(x + r, y); diamond.lineTo(x, y + r); diamond.lineTo(x - r, y); diamond.close();
+                    p.setStyle(t.done ? Paint.Style.FILL : Paint.Style.STROKE);
+                    p.setStrokeWidth(1.5f * d);
+                    p.setColor(t.done ? acc : 0xFF9A9A9A);
+                    c.drawPath(diamond, p);
+                    String label = t.text.length() > 12 ? t.text.substring(0, 11) + "\u2026" : t.text;
+                    float tw = p.measureText(label);
+                    float lx = Math.max(pad + tw / 2, Math.min(w - pad - tw / 2, x));
+                    if (lx - tw / 2 < lastRight + 6 * d) up = !up; else up = true;
+                    p.setStyle(Paint.Style.FILL);
+                    p.setColor(t.done ? 0xFF555555 : 0xFF9A9A9A);
+                    c.drawText(label, lx, up ? y - 12 * d : y + 22 * d, p);
+                    if (up) lastRight = lx + tw / 2;
+                }
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(acc);
+                c.drawCircle(pad + len * todayF, y, 6 * d, p);
+            }
+        };
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(60));
+        llp.topMargin = dp(4);
+        plannerBox.addView(line, llp);
+
+        List<PlannerActivity.Task> next = new ArrayList<>();
+        for (PlannerActivity.Task t : all) if (!t.done) next.add(t);
+        if (all.isEmpty()) {
+            plannerEmpty();
+            return;
+        }
+        if (next.isEmpty()) {
+            TextView e = Ui.text(this, "Alles erledigt", 14, accent);
+            e.setPadding(0, dp(6), 0, 0);
+            plannerBox.addView(e);
+            return;
+        }
+        TextView h = plannerLabel("ALS NÄCHSTES");
+        h.setPadding(0, dp(6), 0, dp(2));
+        plannerBox.addView(h);
+        for (int i = 0; i < Math.min(3, next.size()); i++) plannerBox.addView(taskRow(next.get(i), true));
+    }
+
+    /** Variante 4: Fortschrittsring für das Halbjahr, daneben die Aufgaben dieser Woche. */
+    private void plannerRing() {
+        plannerBox.setOrientation(LinearLayout.VERTICAL);
+        plannerBox.setGravity(Gravity.NO_GRAVITY);
+        org.json.JSONObject o = PlannerActivity.loadObj(this);
+        LocalDate start = o == null ? LocalDate.now() : PlannerActivity.start(o);
+        LocalDate end = start.plusDays(26 * 7 - 1);
+        List<PlannerActivity.Task> all = PlannerActivity.tasks(this);
+        plannerBox.addView(plannerLabel("SECHS MONATE"));
+
+        int total = 0, done = 0;
+        for (PlannerActivity.Task t : all) {
+            if (t.date.isBefore(start) || t.date.isAfter(end)) continue;
+            total++;
+            if (t.done) done++;
+        }
+        final float frac = total == 0 ? 0 : done / (float) total;
+        final String center = total == 0 ? "\u2013" : Math.round(frac * 100) + " %";
+        final int acc = accent;
+        final float d = dpf();
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(10), 0, 0);
+
+        View ring = new View(this) {
+            final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            final RectF box = new RectF();
+
+            @Override
+            protected void onDraw(Canvas c) {
+                float sw = 5 * d, s = Math.min(getWidth(), getHeight());
+                box.set(sw, sw, s - sw, s - sw);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(sw);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                p.setColor(0xFF2A2A2A);
+                c.drawArc(box, 0, 360, false, p);
+                if (frac > 0) {
+                    p.setColor(acc);
+                    c.drawArc(box, -90, Math.max(2, 360 * frac), false, p);
+                }
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(0xFFEEEEEE);
+                p.setTypeface(LIGHT);
+                p.setTextSize(19 * d);
+                p.setTextAlign(Paint.Align.CENTER);
+                c.drawText(center, s / 2, s / 2 - (p.descent() + p.ascent()) / 2, p);
+            }
+        };
+        ring.setContentDescription("Halbjahr: " + done + " von " + total + " Aufgaben erledigt");
+        row.addView(ring, new LinearLayout.LayoutParams(dp(92), dp(92)));
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        clp.leftMargin = dp(18);
+        row.addView(col, clp);
+
+        LocalDate today = LocalDate.now();
+        LocalDate mon = today.minusDays(today.getDayOfWeek().getValue() - 1), sun = mon.plusDays(6);
+        List<PlannerActivity.Task> week = new ArrayList<>();
+        int wDone = 0, wAll = 0;
+        for (PlannerActivity.Task t : all) {
+            boolean inWeek = !t.date.isBefore(mon) && !t.date.isAfter(sun);
+            boolean overdue = !t.done && t.date.isBefore(mon);
+            if (inWeek) { wAll++; if (t.done) wDone++; }
+            if (inWeek || overdue) week.add(t);
+        }
+        col.addView(plannerLabel("DIESE WOCHE  ·  " + wDone + "/" + wAll));
+        if (all.isEmpty()) {
+            TextView e = Ui.text(this, "Aufgaben im Planer anlegen", 14, Ui.GRAY);
+            e.setTypeface(LIGHT);
+            e.setPadding(0, dp(8), 0, 0);
+            col.addView(e);
+        } else if (week.isEmpty()) {
+            TextView e = Ui.text(this, "Nichts fällig diese Woche", 14, Ui.GRAY);
+            e.setTypeface(LIGHT);
+            e.setPadding(0, dp(8), 0, 0);
+            col.addView(e);
+        } else {
+            for (int i = 0; i < Math.min(4, week.size()); i++) col.addView(taskRow(week.get(i), false));
+            if (week.size() > 4) {
+                TextView more = Ui.text(this, "+" + (week.size() - 4) + " weitere", 12, Ui.DARK_GRAY);
+                more.setPadding(dp(32), dp(2), 0, 0);
+                col.addView(more);
+            }
+        }
+        plannerBox.addView(row);
+
+        TextView foot = Ui.text(this, "Halbjahr bis " + end.format(DM) + "  ·  " + done + " von " + total + " erledigt", 12, Ui.DARK_GRAY);
+        foot.setPadding(0, dp(10), 0, 0);
+        plannerBox.addView(foot);
     }
 
     // ================= Heute wichtig =================

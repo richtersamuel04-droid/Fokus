@@ -20,7 +20,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private TextView counter;
     private LinearLayout colorRow;
-    private android.widget.Button quietButton, eveningButton;
+    private android.widget.Button quietButton, eveningButton, plannerStyleButton;
     private LinearLayout contactsBox;
     private TextView logInfo;
 
@@ -121,6 +121,11 @@ public class MainActivity extends Activity {
         hint(box, "Ruhiger Start: Bis zu dieser Uhrzeit ist „Alle Apps“ ausgeblendet – "
                 + "nur Uhr, Termine und deine Homescreen-Apps.");
 
+        plannerStyleButton = Ui.button(this, "", this::choosePlannerStyle);
+        box.addView(plannerStyleButton);
+        hint(box, "Sechs Monate auf der Seite „Heute“: Zeitstrahl mit deinen Meilensteinen oder "
+                + "Fortschrittsring mit den Aufgaben dieser Woche. Aufgaben legst du im Planer an.");
+
         eveningButton = Ui.button(this, "", this::chooseEvening);
         box.addView(eveningButton);
         hint(box, "Abendmodus: Ab dieser Uhrzeit (bis 5 Uhr) wird der Homescreen gedimmt und ruhiger.");
@@ -195,6 +200,21 @@ public class MainActivity extends Activity {
         quietButton.setText("Ruhiger Start: " + (h < 0 ? "aus" : "bis " + h + ":00"));
     }
 
+    private void choosePlannerStyle() {
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Sechs Monate – Ansicht")
+                .setSingleChoiceItems(PlannerActivity.STYLE_NAMES, PlannerActivity.style(this), (d, which) -> {
+                    PlannerActivity.setStyle(this, which);
+                    updatePlannerStyleButton();
+                    d.dismiss();
+                })
+                .show();
+    }
+
+    private void updatePlannerStyleButton() {
+        plannerStyleButton.setText("Sechs Monate: " + PlannerActivity.STYLE_NAMES[PlannerActivity.style(this)]);
+    }
+
     private void chooseEvening() {
         String[] labels = {"Aus", "ab 20:00", "ab 21:00", "ab 22:00", "ab 23:00"};
         int[] hours = {-1, 20, 21, 22, 23};
@@ -243,6 +263,7 @@ public class MainActivity extends Activity {
     private void refreshColors() {
         updateQuietButton();
         updateEveningButton();
+        updatePlannerStyleButton();
         updateLogInfo();
         refreshContactList();
         colorRow.removeAllViews();
