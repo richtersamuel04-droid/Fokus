@@ -321,26 +321,45 @@ public class MainActivity extends Activity {
 
     private void colorRow(LinearLayout card) {
         LinearLayout r = rowBase(card);
-        r.setMinimumHeight(dp(64));
-        r.addView(text("Akzentfarbe", 15, TEXT), new LinearLayout.LayoutParams(0, -2, 1));
+        r.setOrientation(LinearLayout.VERTICAL);
+        r.setPadding(dp(16), dp(14), dp(16), dp(10));
         int current = Game.colorIndex(this);
         boolean auto = Game.autoColor(this);
+
+        LinearLayout head = new LinearLayout(this);
+        head.addView(text("Akzentfarbe", 15, TEXT), new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(text(Content.COLOR_NAMES[current], 14, accent));
+        r.addView(head, new LinearLayout.LayoutParams(-1, -2));
+
+        // Raster mit 5 Farben pro Zeile, jeder Punkt hat 44 dp Tippfläche.
+        final int perRow = 5;
+        LinearLayout line = null;
         for (int i = 0; i < Content.COLORS.length; i++) {
+            if (i % perRow == 0) {
+                line = new LinearLayout(this);
+                LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, dp(48));
+                if (i == 0) llp.topMargin = dp(8);
+                r.addView(line, llp);
+            }
             final int idx = i;
+            android.widget.FrameLayout cell = new android.widget.FrameLayout(this);
             View dot = new View(this);
             GradientDrawable g = oval(Content.COLORS[i]);
-            if (i == current) g.setStroke(dp(2), 0xFFFFFFFF);
+            if (i == current) g.setStroke(dp(3), 0xFFFFFFFF);
             dot.setBackground(g);
             dot.setAlpha(auto && i != current ? 0.35f : 1f);
-            dot.setContentDescription(Content.COLOR_NAMES[i]);
-            dot.setOnClickListener(v -> {
+            cell.addView(dot, new android.widget.FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER));
+            cell.setContentDescription(Content.COLOR_NAMES[i] + (i == current ? ", ausgewählt" : ""));
+            cell.setOnClickListener(v -> {
                 Game.setAutoColor(this, false);
                 Game.setColorIndex(this, idx);
                 build();
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(26), dp(26));
-            lp.leftMargin = dp(8);
-            r.addView(dot, lp);
+            line.addView(cell, new LinearLayout.LayoutParams(0, -1, 1));
+        }
+        // letzte Zeile auffüllen, damit die Punkte in Spalten stehen
+        for (int i = Content.COLORS.length % perRow; i > 0 && i < perRow; i++) {
+            line.addView(new View(this), new LinearLayout.LayoutParams(0, -1, 1));
         }
     }
 
