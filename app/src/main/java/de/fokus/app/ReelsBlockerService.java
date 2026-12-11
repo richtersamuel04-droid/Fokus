@@ -70,11 +70,14 @@ public class ReelsBlockerService extends AccessibilityService {
                 }
             }
             // Vorschläge gar nicht erst sehen: Startfeed → „Gefolgt“-Feed (nur Accounts, denen man folgt).
-            for (AccessibilityNodeInfo root : roots) {
-                if (handleFollowing(root)) return;
+            boolean follow = Prefs.followFeed(this);
+            if (follow) {
+                for (AccessibilityNodeInfo root : roots) {
+                    if (handleFollowing(root)) return;
+                }
             }
-            // Nur falls das Umschalten nicht klappt: alte Vorschlags-Sperre als Notlösung.
-            if (!followingBroken()) return;
+            // Notlösung: alte Vorschlags-Sperre, wenn das Umschalten nicht klappt oder ausgeschaltet ist.
+            if (!Prefs.suggestBlock(this) || (follow && !followingBroken())) return;
             for (AccessibilityNodeInfo root : roots) {
                 AccessibilityNodeInfo label = findSuggestion(root);
                 if (label != null) {

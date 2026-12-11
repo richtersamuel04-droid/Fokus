@@ -1384,12 +1384,47 @@ public class LauncherActivity extends Activity {
         TextView t = Ui.text(this, label, 15, 0xFF777777);
         t.setTypeface(LIGHT);
         h.addView(t);
+        h.setContentDescription(label + " öffnen");
         h.setOnClickListener(v -> {
+            if (claude ? openClaudeApp(v) : openGoogleApp(v)) return;
+            // App nicht installiert: eigenes Eingabefeld (öffnet dann den Browser).
             Intent i = new Intent(this, QueryActivity.class);
             i.putExtra(QueryActivity.EXTRA_CLAUDE, claude);
             Ui.open(this, i);
         });
         return h;
+    }
+
+    private static final String GOOGLE_PKG = "com.google.android.googlequicksearchbox";
+    private static final String CLAUDE_PKG = "com.anthropic.claude";
+
+    /** Öffnet direkt die Google-Suche (Suchfeld mit Tastatur), sonst die Google-App. */
+    private boolean openGoogleApp(View v) {
+        try {
+            Intent s = new Intent("android.search.action.GLOBAL_SEARCH").setPackage(GOOGLE_PKG)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (s.resolveActivity(getPackageManager()) != null) {
+                Protokoll.log(this, "APP", "Google-Suche geöffnet");
+                startActivity(s, android.app.ActivityOptions.makeScaleUpAnimation(
+                        v, 0, 0, v.getWidth(), v.getHeight()).toBundle());
+                return true;
+            }
+        } catch (Exception e) {
+            Protokoll.fehler(this, "Google-Suche", e);
+        }
+        return openApp(v, GOOGLE_PKG);
+    }
+
+    /** Öffnet direkt die Claude-App. */
+    private boolean openClaudeApp(View v) {
+        return openApp(v, CLAUDE_PKG);
+    }
+
+    private boolean openApp(View v, String pkg) {
+        Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
+        if (launch == null) return false;
+        Ui.launchFrom(v, pkg, launch);
+        return true;
     }
 
     private View pageDots(int active) {
