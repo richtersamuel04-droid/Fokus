@@ -13,6 +13,9 @@ final class Prefs {
         return c.getSharedPreferences("fokus", Context.MODE_PRIVATE);
     }
 
+    /** Höchstzahl der Apps auf dem Homescreen. */
+    static final int MAX_HOME_APPS = 20;
+
     static List<String> homeApps(Context c) {
         List<String> list = new ArrayList<>();
         for (String s : p(c).getString("home_apps", "").split(",")) {

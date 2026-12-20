@@ -1263,6 +1263,10 @@ public class LauncherActivity extends Activity {
             return;
         }
         PackageManager pm = getPackageManager();
+        // Bis 8 Apps: 4 pro Reihe. Mehr: 5 pro Reihe, kleinere Kreise, engere Reihen.
+        boolean compact = apps.size() > 8;
+        int cols = compact ? 5 : 4;
+        int rowPad = dp(compact ? 5 : 8);
         LinearLayout row = null;
         int col = 0;
         for (String pkg : apps) {
@@ -1274,24 +1278,25 @@ public class LauncherActivity extends Activity {
             } catch (PackageManager.NameNotFoundException ex) {
                 continue;
             }
-            if (row == null || col == 4) {
+            if (row == null || col == cols) {
                 row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setPadding(0, dp(8), 0, dp(8));
+                row.setPadding(0, rowPad, 0, rowPad);
                 appsGrid.addView(row);
                 col = 0;
             }
-            row.addView(appCell(pkg, name, icon),
+            row.addView(appCell(pkg, name, icon, compact),
                     new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             col++;
         }
-        while (row != null && col < 4) {
+        while (row != null && col < cols) {
             row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
             col++;
         }
     }
 
-    private View appCell(String pkg, String name, Drawable icon) {
+    private View appCell(String pkg, String name, Drawable icon, boolean compact) {
+        int size = dp(compact ? 48 : 58);
         LinearLayout cell = new LinearLayout(this);
         cell.setOrientation(LinearLayout.VERTICAL);
         cell.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -1313,22 +1318,22 @@ public class LauncherActivity extends Activity {
             d.setTint(accent);
             iv.setImageDrawable(d);
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            circle.addView(iv, new FrameLayout.LayoutParams(dp(60), dp(60), Gravity.CENTER));
+            circle.addView(iv, new FrameLayout.LayoutParams(size + dp(2), size + dp(2), Gravity.CENTER));
         } else {
             TextView letter = Ui.text(this, name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(Locale.GERMANY),
-                    20, accent);
+                    compact ? 17 : 20, accent);
             letter.setTypeface(LIGHT);
             letter.setGravity(Gravity.CENTER);
-            circle.addView(letter, new FrameLayout.LayoutParams(dp(58), dp(58), Gravity.CENTER));
+            circle.addView(letter, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
         }
-        cell.addView(circle, new LinearLayout.LayoutParams(dp(58), dp(58)));
+        cell.addView(circle, new LinearLayout.LayoutParams(size, size));
 
-        TextView label = Ui.text(this, name, 11, Ui.GRAY);
+        TextView label = Ui.text(this, name, compact ? 10 : 11, Ui.GRAY);
         label.setTypeface(LIGHT);
         label.setSingleLine(true);
         label.setEllipsize(TextUtils.TruncateAt.END);
         label.setGravity(Gravity.CENTER);
-        label.setPadding(dp(2), dp(6), dp(2), 0);
+        label.setPadding(dp(2), dp(compact ? 4 : 6), dp(2), 0);
         cell.addView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 

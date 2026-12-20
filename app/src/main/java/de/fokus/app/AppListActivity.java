@@ -25,7 +25,7 @@ import java.util.Set;
 public class AppListActivity extends Activity {
 
     static final String EXTRA_PICK = "pick";
-    private static final int MAX_HOME_APPS = 8;
+    private static final int MAX_HOME_APPS = Prefs.MAX_HOME_APPS;
 
     private final List<String[]> apps = new ArrayList<>();   // {Name, Paket}
     private final List<String[]> shown = new ArrayList<>();
@@ -70,7 +70,7 @@ public class AppListActivity extends Activity {
                 if (list.isItemChecked(pos)) {
                     if (selected.size() >= MAX_HOME_APPS) {
                         list.setItemChecked(pos, false);
-                        Toast.makeText(this, "Maximal " + MAX_HOME_APPS + " Apps – weniger ist mehr.",
+                        Toast.makeText(this, "Maximal " + MAX_HOME_APPS + " Apps.",
                                 Toast.LENGTH_SHORT).show();
                     } else {
                         selected.add(pkg);

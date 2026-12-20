@@ -33,7 +33,7 @@ import static de.fokus.app.SettingsViews.*;
 public class MainActivity extends Activity {
 
     private static final int PICK_CONTACT = 42;
-    private static final int MAX_HOME_APPS = 8;
+    private static final int MAX_HOME_APPS = Prefs.MAX_HOME_APPS;
     private static final int[] QUIET = {-1, 6, 7, 8, 9, 10};
     private static final int[] EVENING = {-1, 20, 21, 22, 23};
 
